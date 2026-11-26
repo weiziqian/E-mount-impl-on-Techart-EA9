@@ -48,10 +48,14 @@ def pack(hw_version, slots):
 
 
 def xpd_of(optical):
-    """The exit pupil an optical file was built with: type 0 at infinity / 15."""
+    """The exit pupil an optical file was built with: the choice whose type 0
+    at infinity, round(xpd * 15), it holds; None if no choice gives it."""
     # LF header 16, ED chunk header 8, ED header 8, block header 10, closest row 12
     t0_inf = struct.unpack_from("<H", optical, 16 + 8 + 8 + 10 + 12)[0]
-    return round(t0_inf / 15)
+    for x in gen_optical.XPD_CHOICES:
+        if round(x * 15) == t0_inf:
+            return x
+    return None
 
 
 def find(image):
@@ -85,10 +89,10 @@ def parse(block):
             if opt[:2] != b"LF":
                 sys.exit("slot %d: optical file does not start LF" % i)
             xpd = xpd_of(opt)
-            if xpd not in gen_optical.XPD_CHOICES:
-                sys.exit("slot %d: exit pupil %d mm is not one of %s" % (i, xpd, gen_optical.XPD_CHOICES))
+            if xpd is None:
+                sys.exit("slot %d: exit pupil is not one of %s" % (i, gen_optical.XPD_CHOICES))
             if gen_optical.build(mm, xpd) != opt:
-                sys.exit("slot %d: optical file differs from gen_optical.build(%d, %d)" % (i, mm, xpd))
+                sys.exit("slot %d: optical file differs from gen_optical.build(%d, %g)" % (i, mm, xpd))
         slots.append((mm, name.split(b"\0")[0].decode("ascii"), xpd))
     if not any(mm for mm, _, _ in slots):
         sys.exit("no slot is set")
@@ -109,7 +113,7 @@ def main():
         sys.exit("the block does not round-trip (bytes after a name's NUL?)")
     print("lens configuration block at 0x%05x, hardware version %d" % (at, hw))
     for i, (mm, name, xpd) in enumerate(slots):
-        print("  slot %d  %4d mm  exit pupil %2d mm  %s" % (i, mm, xpd, name))
+        print("  slot %d  %4d mm  exit pupil %4g mm  %s" % (i, mm, xpd, name))
     if args.out:
         with open(args.out, "wb") as f:
             f.write(image)

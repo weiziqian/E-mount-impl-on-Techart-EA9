@@ -300,15 +300,15 @@ namespace EA9Updater
             return b;
         }
 
-        // The exit pupil drop-down: OpticalFile.XpdChoices, in mm.
+        // The exit pupil drop-down: OpticalFile.XpdChoices, shown in mm.
         ComboBox XpdBox()
         {
             var b = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList,
                                    Anchor = AnchorStyles.Left };
             foreach (int v in OpticalFile.XpdChoices) {
-                b.Items.Add(v.ToString());
+                b.Items.Add(OpticalFile.XpdText(v));
             }
-            b.Width = TextRenderer.MeasureText("000", Font).Width
+            b.Width = TextRenderer.MeasureText("00.0", Font).Width
                       + SystemInformation.VerticalScrollBarWidth + 24;
             return b;
         }
@@ -316,7 +316,7 @@ namespace EA9Updater
         // Selects the exit pupil OpticalFile.AutoXpd gives for `focalMm`.
         static void SelectXpd(ComboBox b, int focalMm)
         {
-            b.SelectedItem = OpticalFile.AutoXpd(focalMm).ToString();
+            b.SelectedItem = OpticalFile.XpdText(OpticalFile.AutoXpd(focalMm));
         }
 
         // On every change of a focal length, preselect its exit pupil; the
@@ -329,10 +329,11 @@ namespace EA9Updater
             }
         }
 
+        // The chosen exit pupil in 0.1 mm, 0 if none: the items are
+        // XpdChoices in order.
         static int XpdValue(ComboBox b)
         {
-            int v;
-            return b.SelectedItem != null && int.TryParse((string)b.SelectedItem, out v) ? v : 0;
+            return b.SelectedIndex >= 0 ? OpticalFile.XpdChoices[b.SelectedIndex] : 0;
         }
 
         static int FocalValue(TextBox b)

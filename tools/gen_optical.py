@@ -92,7 +92,9 @@ def focus_axis(focal_mm10):
 
 
 VIG_MIN, VIG_MAX = 30, 70       # the edge formula's focal range; clamped outside it
-XPD_CHOICES = (25, 30, 35, 40, 45, 50, 55, 60, 70)   # the updater's drop-down, mm
+# The updater's drop-down, mm: 20 to 80 in 2.5 mm steps (OpticalFile.XpdChoices,
+# kept there in 0.1 mm).
+XPD_CHOICES = tuple(20 + 2.5 * i for i in range(25))
 
 
 def auto_xpd(focal):

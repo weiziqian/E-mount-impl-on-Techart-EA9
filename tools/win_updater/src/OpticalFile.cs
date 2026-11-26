@@ -17,6 +17,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 
 namespace EA9Updater
 {
@@ -24,18 +25,28 @@ namespace EA9Updater
     {
         public const int Size = 296;
 
-        // The exit pupil drop-down, mm, and the one preselected for a focal
-        // length (gen_optical.py XPD_CHOICES, auto_xpd).
-        public static readonly int[] XpdChoices = { 25, 30, 35, 40, 45, 50, 55, 60, 70 };
+        // The exit pupil drop-down, in 0.1 mm: 20 to 80 mm in 2.5 mm steps,
+        // and the one preselected for a focal length (gen_optical.py
+        // XPD_CHOICES, auto_xpd).  Tenths, so no value is a float and no
+        // text depends on the Windows decimal separator.
+        public static readonly int[] XpdChoices =
+            Enumerable.Range(0, 25).Select(i => 200 + 25 * i).ToArray();
 
         public static int AutoXpd(int focalMm)
         {
-            if (focalMm <= 30) return 30;
-            if (focalMm <= 35) return 35;
-            if (focalMm <= 40) return 40;
-            if (focalMm <= 50) return 45;
-            if (focalMm <= 60) return 50;
-            return 60;
+            if (focalMm <= 30) return 300;
+            if (focalMm <= 35) return 350;
+            if (focalMm <= 40) return 400;
+            if (focalMm <= 50) return 450;
+            if (focalMm <= 60) return 500;
+            return 600;
+        }
+
+        // 225 -> "22.5", 300 -> "30".
+        public static string XpdText(int xpd10)
+        {
+            return xpd10 % 10 == 0 ? (xpd10 / 10).ToString()
+                                   : (xpd10 / 10) + "." + (xpd10 % 10);
         }
 
         const int TravelUm = 4500;              // src/focus_dist.h FOCUS_TRAVEL_UM
@@ -78,11 +89,14 @@ namespace EA9Updater
             return Math.Min(Math.Max(code, 0), Inf);
         }
 
-        public static byte[] Build(int focalMm, int xpdMm)
+        // xpd10: the exit pupil in 0.1 mm.  x * 1.5 is exact for every
+        // choice, and Math.Round rounds a half to even as Python's round()
+        // does, so a 2.5 mm step's 337.5 comes out the same in both.
+        public static byte[] Build(int focalMm, int xpd10)
         {
-            if (focalMm <= 0 || xpdMm <= 0) throw new ArgumentOutOfRangeException();
-            var t0Near = Fill((int)Math.Round((xpdMm + TravelUm / 1000.0) * 15));
-            var t0Inf = Fill((int)Math.Round(xpdMm * 15.0));
+            if (focalMm <= 0 || xpd10 <= 0) throw new ArgumentOutOfRangeException();
+            var t0Near = Fill((int)Math.Round((xpd10 + TravelUm / 100) * 1.5));
+            var t0Inf = Fill((int)Math.Round(xpd10 * 1.5));
             double k = 6 - 0.06 * Math.Min(Math.Max(focalMm, VigMin), VigMax);
             double rise = 512 * Log2(k);
             double span = YnT1[5] - YnT1[0];

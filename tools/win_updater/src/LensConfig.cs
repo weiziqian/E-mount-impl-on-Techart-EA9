@@ -22,7 +22,7 @@ namespace EA9Updater
     {
         public int FocalMm;     // 0 = unset
         public string Name;     // "" when unset
-        public int XpdMm;       // exit pupil, mm; 0 when unset
+        public int Xpd10;       // exit pupil, 0.1 mm; 0 when unset
     }
 
     sealed class LensConfig
@@ -58,7 +58,7 @@ namespace EA9Updater
         }
 
         // What one row of the form holds: the focal text as typed, the name,
-        // and the exit pupil chosen (mm, one of OpticalFile.XpdChoices).
+        // and the exit pupil chosen (0.1 mm, one of OpticalFile.XpdChoices).
         public struct Entry
         {
             public string Focal;
@@ -86,7 +86,7 @@ namespace EA9Updater
 
             var slots = new LensSlot[SlotCount];
             for (int i = 0; i < SlotCount; i++) {
-                slots[i] = new LensSlot { FocalMm = 0, Name = "", XpdMm = 0 };
+                slots[i] = new LensSlot { FocalMm = 0, Name = "", Xpd10 = 0 };
             }
             for (int i = 0; i < entries.Count; i++) {
                 string where = string.Format(S.InSlot, SlotAperture[i]);
@@ -120,7 +120,7 @@ namespace EA9Updater
                 }
                 slots[i].FocalMm = mm;
                 slots[i].Name = name;
-                slots[i].XpdMm = entries[i].Xpd;
+                slots[i].Xpd10 = entries[i].Xpd;
             }
 
             var set = Enumerable.Range(0, SlotCount).Where(i => slots[i].FocalMm != 0).ToList();
@@ -155,7 +155,7 @@ namespace EA9Updater
                 b[o + 1] = (byte)(Slots[i].FocalMm >> 8);
                 Encoding.ASCII.GetBytes(Slots[i].Name).CopyTo(b, o + 2);   // NUL-padded
                 if (Slots[i].FocalMm != 0) {
-                    OpticalFile.Build(Slots[i].FocalMm, Slots[i].XpdMm).CopyTo(b, o + 2 + NameField);
+                    OpticalFile.Build(Slots[i].FocalMm, Slots[i].Xpd10).CopyTo(b, o + 2 + NameField);
                 }
             }
             return b;
@@ -169,7 +169,8 @@ namespace EA9Updater
             for (int i = 0; i < SlotCount; i++) {
                 if (Slots[i].FocalMm != 0) {
                     sb.AppendFormat(S.DescSlot + "\n",
-                                    i + 1, SlotAperture[i], Slots[i].FocalMm, Slots[i].XpdMm,
+                                    i + 1, SlotAperture[i], Slots[i].FocalMm,
+                                    OpticalFile.XpdText(Slots[i].Xpd10),
                                     Slots[i].Name);
                 }
             }

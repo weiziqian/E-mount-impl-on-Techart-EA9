@@ -50,7 +50,7 @@ Top to bottom:
      | Aperture | `f2.5`, `f2.8`, `f3.2`, `f3.5`, `f4.0`, `f4.5`, `f5.0`, `f5.6`, read-only: the aperture that selects the slot on the camera (row 1 is entry index 0); errors and the confirmation name a row by it |
      | Focal Length (mm) | input, empty by default, digits only |
      | Lens Name | input, empty by default; hidden while the slot's focal length is empty or 0 |
-     | Exit Pupil (mm) | drop-down, `25 30 35 40 45 50 55 60 70`; hidden while the slot's focal length is empty or 0 |
+     | Exit Pupil (mm) | drop-down, 20 to 80 in 2.5 mm steps (`20 22.5 25 … 77.5 80`); hidden while the slot's focal length is empty or 0 |
 
    A last row, `f6.3`, has no inputs, only the text **Reset motor homing**: a shot at f6.3 clears the adapter's stored homing, and it restarts and finds the infinity stop again.
 
