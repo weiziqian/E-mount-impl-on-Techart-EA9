@@ -549,7 +549,7 @@ static void build_marker_page(uint32_t page)
 	w[1] = EM_DIAG_FORMAT;
 	w[2] = 0x30595244u;           /* "DRY0" -- coils live */
 	w[3] = 0;
-	w[4] = 7;
+	w[4] = 6;
 	w[5] = 0x41505442u;           /* "BTPA" -- bus off, TX low, XDETECT high */
 	diag_page(page, w, 16);
 }

@@ -677,7 +677,7 @@ def decode_trail(blob, label):
             # off w[4] labelled those dumps as the no-shutdown arm, which is the
             # opposite of what they were.
             #
-            # Only BOTX is built now; the rest are the bisect's arms
+            # Only BTPA is built now; the rest are the bisect's arms
             # (NOTES.md §52-53), kept so its dumps still decode.  A historical
             # dump is not an error and must not be flagged as one.
             variants = {0x48534F4E: ("NOSH", 0, "shutdown path REMOVED -- no ack, park or PA23"),
@@ -686,13 +686,13 @@ def decode_trail(blob, label):
                         0x46464F42: ("BOFF", 3, "full stock shutdown incl. bus off"),
                         0x4F4C5854: ("TXLO", 4, "shutdown drives TX low, NO PA23 (§120 experiment)"),
                         0x58544F42: ("BOTX", 5, "bus off + TX low, no PA23, no VD wait"),
-                        0x41505442: ("BTPA", 6, "bus off + TX low + PA23, no VD wait"),
+                        0x41505442: ("BTPA", 6, "bus off + TX low + XDETECT high, no VD wait"),
                         0x57504C53: ("SLPW", 7, "bus off + TX low, standby wait, no PA23")}
             if w[5] == 0:
                 print("         (built before the shutdown-variant marker existed)")
             elif w[5] in variants:
                 name, expect, desc = variants[w[5]]
-                note = "" if name == "SLPW" else "   [historical]"
+                note = "" if name == "BTPA" else "   [historical]"
                 print(f"         {name}: {desc}{note}")
                 if w[4] != expect:
                     print(f"         *** marker inconsistent: {name} but w[4]={w[4]},"

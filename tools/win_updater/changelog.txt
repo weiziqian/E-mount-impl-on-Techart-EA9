@@ -1,11 +1,17 @@
-Firmware 2.4 (22 November 2026)
+Firmware 2.5 (29 November 2026)
 
-- Fixed aperture stuck at minimum in multi-lens mode.
+- Fixed battery drain after the camera is switched off.
+- Fixed a possible bug in motor homing at start-up.
+- Motor homing can now be redone manually by shooting at f/6.3.
 
 Known limitations:
 - Only AF-C works; AF-S still misses focus.
+- The new homing has not been tested on version 1 adapters.
 
 ==== Previous versions ====
+
+Firmware 2.4 (22 November 2026)
+- Fixed aperture stuck at minimum in multi-lens mode.
 
 Firmware 2.3 (20 November 2026)
 - Different focal lengths can now be selected with the aperture.
