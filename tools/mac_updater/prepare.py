@@ -48,7 +48,7 @@ def main(repo, output):
     print(f"Lens configuration at 0x{offset:x}, hardware version {hardware}")
     for index, (mm, name, pupil) in enumerate(slots):
         if mm:
-            print(f"  Slot {index + 1}: {mm} mm, exit pupil {pupil} mm, {name}")
+            print(f"  Slot {index + 1}: {mm} mm, exit pupil {pupil:g} mm, {name}")
     print(f"Prepared firmware {'.'.join(map(str, version))} in {output}")
 
 

@@ -7,36 +7,51 @@ from tkinter import messagebox, ttk
 
 import gen_optical
 
-from firmware import APERTURES, DEFAULT_NAME, FOCAL_PRESETS, Firmware, normalize_slots, resource_dir
+from firmware import APERTURES, FOCAL_PRESETS, Firmware, normalize_slots, resource_dir
 from ea9_usb import Connection
 
 TITLE = "Community EA9 Firmware Updater"
+HOME_RESET_APERTURE = "f/6.3"
+PUPIL_LABELS = tuple(f"{value:g}" for value in gen_optical.XPD_CHOICES)
 
 
 class LensRow:
-    def __init__(self, parent, row, label, values):
-        focal, name, pupil = values
-        self.focal = tk.StringVar(value=str(focal) if focal else "")
-        self.name = tk.StringVar(value=name)
-        self.pupil = tk.StringVar(value=str(pupil) if pupil else "")
+    def __init__(self, parent, row, label):
+        self.focal = tk.StringVar()
+        self.name = tk.StringVar()
+        self.pupil = tk.StringVar()
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=3)
-        ttk.Combobox(parent, textvariable=self.focal, values=FOCAL_PRESETS, width=8).grid(
-            row=row, column=1, sticky="ew", padx=6)
-        ttk.Entry(parent, textvariable=self.name, width=30).grid(
-            row=row, column=2, sticky="ew", padx=6)
-        ttk.Combobox(parent, textvariable=self.pupil, values=gen_optical.XPD_CHOICES,
-                     state="readonly", width=10).grid(row=row, column=3, sticky="ew", padx=6)
+        validate_focal = parent.register(lambda value: not value or (value.isascii() and value.isdecimal()))
+        self.focal_field = ttk.Combobox(parent, textvariable=self.focal, values=FOCAL_PRESETS,
+                                        width=8, validate="key", validatecommand=(validate_focal, "%P"))
+        self.focal_field.grid(row=row, column=1, sticky="ew", padx=6)
+        self.name_field = ttk.Entry(parent, textvariable=self.name, width=30)
+        self.name_field.grid(row=row, column=2, sticky="ew", padx=6)
+        self.pupil_field = ttk.Combobox(parent, textvariable=self.pupil, values=PUPIL_LABELS,
+                                       state="readonly", width=10)
+        self.pupil_field.grid(row=row, column=3, sticky="ew", padx=6)
         self.focal.trace_add("write", self.suggest_pupil)
+        self.suggest_pupil()
 
     def suggest_pupil(self, *_):
         digits = self.focal.get().strip().lstrip("0")
-        if 0 < len(digits) <= 3 and digits.isascii() and digits.isdecimal():
-            self.pupil.set(str(gen_optical.auto_xpd(int(digits))))
+        if digits:
+            self.name_field.grid()
+            self.pupil_field.grid()
+        else:
+            self.name_field.grid_remove()
+            self.pupil_field.grid_remove()
+        if digits.isascii() and digits.isdecimal() and len(digits) <= 3:
+            self.pupil.set(f"{gen_optical.auto_xpd(int(digits)):g}")
         else:
             self.pupil.set("")
 
     def values(self):
         return self.focal.get(), self.name.get(), self.pupil.get()
+
+    def set_state(self, state):
+        for field in (self.focal_field, self.name_field, self.pupil_field):
+            field.state(state)
 
 
 class Updater:
@@ -71,35 +86,28 @@ class Updater:
         hardware.grid(sticky="ew", pady=(0, 12))
         self.hardware = tk.StringVar(value=str(firmware.hardware))
         ttk.Label(hardware, text="Hardware version").pack(side="left", padx=(0, 8))
-        ttk.Combobox(hardware, textvariable=self.hardware, values=(2, 1),
-                     state="readonly", width=4).pack(side="left")
+        self.hardware_field = ttk.Combobox(hardware, textvariable=self.hardware, values=(2, 1),
+                                           state="readonly", width=4)
+        self.hardware_field.pack(side="left")
         ttk.Button(hardware, text="Which version?", command=self.show_hardware_help).pack(side="right")
 
         settings = ttk.LabelFrame(panel, text="Lenses", padding=10)
         settings.grid(sticky="ew", pady=(0, 12))
-        settings.columnconfigure(0, weight=1)
-        modes = ttk.Frame(settings)
-        modes.grid(row=0, column=0, sticky="ew", pady=(0, 8))
-        self.mode = tk.StringVar(value="single")
-        for value, label in (("single", "Single lens"), ("multiple", "Multiple lenses")):
-            ttk.Radiobutton(modes, text=label, value=value, variable=self.mode,
-                            command=self.show_mode).pack(side="left", padx=(0, 12))
-        ttk.Button(modes, text="Lens setup help", command=self.show_lens_help).pack(side="right")
-
-        self.single_panel = ttk.Frame(settings)
-        self.multi_panel = ttk.Frame(settings)
-        for group in (self.single_panel, self.multi_panel):
-            group.columnconfigure(2, weight=1)
-            for col, label in enumerate(("", "Focal length (mm)", "Lens name", "Exit pupil (mm)")):
-                ttk.Label(group, text=label).grid(row=0, column=col, padx=(0 if col == 0 else 6, 6),
-                                                   sticky="w")
-
-        self.single = LensRow(self.single_panel, 1, "Lens", (50, DEFAULT_NAME, gen_optical.auto_xpd(50)))
-        self.multiple = [
-            LensRow(self.multi_panel, i + 1, aperture, slot)
-            for i, (aperture, slot) in enumerate(zip(APERTURES, firmware.slots))
-        ]
-        self.show_mode()
+        settings.columnconfigure(2, weight=1, minsize=220)
+        for col, label in enumerate(("Aperture", "Focal length (mm)", "Lens name", "Exit pupil (mm)")):
+            ttk.Label(settings, text=label).grid(row=0, column=col, padx=(0 if col == 0 else 6, 6),
+                                                sticky="w")
+        self.lenses = [LensRow(settings, i, aperture) for i, aperture in enumerate(APERTURES, 1)]
+        reset_row = len(APERTURES) + 1
+        ttk.Label(settings, text=HOME_RESET_APERTURE).grid(row=reset_row, column=0, sticky="w", pady=3)
+        ttk.Label(settings, text="Reset motor homing").grid(row=reset_row, column=1, columnspan=3,
+                                                          sticky="w", padx=6)
+        help_row = ttk.Frame(settings)
+        help_row.grid(row=reset_row + 1, column=0, columnspan=4, sticky="e", pady=(8, 0))
+        ttk.Button(help_row, text="How to switch lenses?", command=self.show_lens_help).pack(
+            side="left", padx=(0, 6))
+        ttk.Button(help_row, text="How to choose the exit pupil?", command=self.show_pupil_help).pack(
+            side="left")
 
         self.status = tk.StringVar(value="Looking for the adapter…")
         ttk.Label(panel, textvariable=self.status, wraplength=610).grid(sticky="w", pady=(0, 6))
@@ -108,12 +116,6 @@ class Updater:
         self.write_button = ttk.Button(panel, text="Write Firmware", command=self.confirm,
                                        state="disabled")
         self.write_button.grid(sticky="e")
-
-    def show_mode(self):
-        self.single_panel.grid_remove()
-        self.multi_panel.grid_remove()
-        panel = self.multi_panel if self.mode.get() == "multiple" else self.single_panel
-        panel.grid(row=1, column=0, sticky="ew")
 
     def show_notes(self):
         dialog = tk.Toplevel(self.root)
@@ -141,16 +143,30 @@ class Updater:
 
     def show_lens_help(self):
         messagebox.showinfo(
-            "Lens Setup",
+            "Switching Lenses",
             "Enter each lens's focal length and a name for the camera to show. "
-            "Keep the suggested exit pupil unless you know the value for your lens. "
-            "You can try nearby values if focus is consistently off toward the edges.\n\n"
-            "Use a single lens to keep the camera at a fixed aperture. To switch between "
-            "configured lenses, set the camera to the aperture shown next to the lens "
-            "and take a picture. Then return the camera to its widest aperture. "
-            "Clear the focal length of any slot you want to leave empty.",
+            "Fill one row for a single lens. To switch between configured lenses, "
+            "set the camera to the aperture shown next to the lens and take a picture. "
+            "Then return the camera to its widest aperture. Clear the focal length of "
+            "any slot you want to leave empty.\n\n"
+            f"To reset motor homing, take a picture with the camera dial at {HOME_RESET_APERTURE}. "
+            "The adapter restarts and finds its infinity position again.",
             parent=self.root,
         )
+
+    def show_pupil_help(self):
+        messagebox.showinfo(
+            "Exit Pupil",
+            "The exit pupil distance affects phase-detect autofocus. Choose 20 to 80 mm "
+            "in steps of 2.5 mm. Keep the suggested value unless you know your lens's "
+            "exit pupil distance. If focus is consistently off toward the edges, try a nearby value.",
+            parent=self.root,
+        )
+
+    def set_input_state(self, state):
+        self.hardware_field.state(state)
+        for row in self.lenses:
+            row.set_state(state)
 
     def poll(self):
         if self.update is not None or self.confirming:
@@ -173,21 +189,17 @@ class Updater:
     def confirm(self):
         if self.path is None or self.update is not None or self.confirming:
             return
-        multiple = self.mode.get() == "multiple"
-        fields = self.multiple if multiple else [self.single]
         hardware = int(self.hardware.get())
         try:
-            slots = normalize_slots([field.values() for field in fields], multiple)
+            slots = normalize_slots([field.values() for field in self.lenses])
             image = self.firmware.patch(hardware, slots)
         except ValueError as error:
             messagebox.showerror("Check Lens Settings", str(error), parent=self.root)
             return
-        count = sum(bool(mm) for mm, _, _ in slots)
         summary = []
         for aperture, (mm, name, pupil) in zip(APERTURES, slots):
             if mm:
-                label = aperture if count > 1 else "Single lens"
-                summary.append(f"{label} · {mm} mm · {name} · exit pupil {pupil} mm")
+                summary.append(f"{aperture} · {mm} mm · {name} · exit pupil {pupil:g} mm")
         self.confirming = True
         try:
             confirmed = messagebox.askokcancel(
@@ -204,6 +216,7 @@ class Updater:
         # If a probe is still running, the write is queued behind it and the
         # worker rechecks the selected connection before sending START.
         self.probe = None
+        self.set_input_state(("disabled",))
         self.write_button.configure(state="disabled")
         self.status.set("Preparing the adapter…")
         self.bar.configure(value=0)
@@ -234,6 +247,7 @@ class Updater:
                                 parent=self.root)
         self.update = None
         self.path = None
+        self.set_input_state(("!disabled",))
 
     def close(self):
         if self.update is not None or self.confirming:

@@ -1,5 +1,6 @@
 """Validate and configure the application image bundled with the updater."""
 
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from pathlib import Path
@@ -40,12 +41,12 @@ def inspect(image):
     return offset, hardware, slots
 
 
-def normalize_slots(rows, multiple):
-    if len(rows) != (cfgblock.SLOTS if multiple else 1):
+def normalize_slots(rows):
+    if len(rows) != cfgblock.SLOTS:
         raise ValueError("Incorrect number of lens slots.")
     slots = []
     for index, (focal_text, name, pupil_text) in enumerate(rows):
-        label = APERTURES[index] if multiple else "Lens"
+        label = APERTURES[index]
         focal_text = focal_text.strip()
         if focal_text and not (focal_text.isascii() and focal_text.isdecimal()):
             raise ValueError(f"{label} needs a whole focal length in millimeters.")
@@ -56,17 +57,18 @@ def normalize_slots(rows, multiple):
             continue
         if len(digits) > 3 or not 8 <= int(digits) <= 600:
             raise ValueError(f"{label} needs a focal length from 8 to 600 mm.")
-        if pupil_text not in {str(value) for value in gen_optical.XPD_CHOICES}:
+        try:
+            pupil = Decimal(pupil_text)
+        except InvalidOperation:
+            raise ValueError(f"Choose an exit pupil for {label}.") from None
+        if not pupil.is_finite() or pupil not in gen_optical.XPD_CHOICES:
             raise ValueError(f"Choose an exit pupil for {label}.")
         name = name.strip() or DEFAULT_NAME
         if len(name) >= cfgblock.NAME_FIELD or any(not 32 <= ord(c) <= 126 for c in name):
             raise ValueError(f"{label} needs a name of at most 63 printable ASCII characters.")
-        slots.append((int(digits), name, int(pupil_text)))
-    configured = [slot for slot in slots if slot[0]]
-    if not configured:
+        slots.append((int(digits), name, float(pupil)))
+    if not any(mm for mm, _, _ in slots):
         raise ValueError("Configure at least one lens.")
-    if len(configured) == 1:
-        return configured + [EMPTY_SLOT] * (cfgblock.SLOTS - 1)
     return slots
 
 

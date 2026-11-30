@@ -24,32 +24,37 @@ class FirmwareTests(unittest.TestCase):
         self.image = b"prefix" + cfgblock.pack(2, slots) + b"suffix"
         (self.path / "ea9.bin").write_bytes(self.image)
         (self.path / "firmware.json").write_text(json.dumps({
-            "version": [2, 4, 0], "sha256": hashlib.sha256(self.image).hexdigest(),
+            "version": [2, 5, 0], "sha256": hashlib.sha256(self.image).hexdigest(),
         }))
 
     def test_multiple_lenses_patch_only_the_config_block(self):
         firmware = Firmware(self.path)
         rows = [("", "", "")] * 8
         rows[2] = (" 28 ", "Wide", "35")
-        rows[6] = ("90", "Portrait", "60")
-        slots = normalize_slots(rows, multiple=True)
+        rows[6] = ("90", "Portrait", "62.5")
+        slots = normalize_slots(rows)
         patched = firmware.patch(1, slots)
         # Check a sparse configuration keeps the camera's aperture mapping.
         self.assertEqual(cfgblock.parse(patched[6:-6]), (1, [
             EMPTY_SLOT, EMPTY_SLOT, (28, "Wide", 35), EMPTY_SLOT,
-            EMPTY_SLOT, EMPTY_SLOT, (90, "Portrait", 60), EMPTY_SLOT,
+            EMPTY_SLOT, EMPTY_SLOT, (90, "Portrait", 62.5), EMPTY_SLOT,
         ]))
         self.assertEqual(patched[:6] + patched[-6:], b"prefixsuffix")
         self.assertEqual(firmware.image, self.image)
 
-    def test_one_lens_uses_slot_zero(self):
-        rows = [("", "", "")] * 7 + [("35", " ", "35")]
-        slots = normalize_slots(rows, multiple=True)
-        self.assertEqual(slots, [(35, "Community EA9 Adapter", 35)] + [EMPTY_SLOT] * 7)
+    def test_one_lens_keeps_its_aperture(self):
+        for text in ("35", "35.0"):
+            with self.subTest(text=text):
+                rows = [("", "", "")] * 7 + [("35", " ", text)]
+                self.assertEqual(normalize_slots(rows),
+                                 [EMPTY_SLOT] * 7 + [(35, "Community EA9 Adapter", 35)])
+
+    def test_invalid_lens_settings(self):
         for row in [("0", "", ""), ("601", "Lens", "45"), ("50", "镜头", "45"),
-                    ("50", "Lens", "47"), ("50", "x" * 64, "45")]:
+                    ("50", "Lens", "47"), ("50", "Lens", "NaN"),
+                    ("50", "Lens", "32.500000000000001"), ("50", "x" * 64, "45")]:
             with self.subTest(row=row), self.assertRaises(ValueError):
-                normalize_slots([row], multiple=False)
+                normalize_slots([row] + [("", "", "")] * 7)
 
     def test_corrupt_bundle_rejected(self):
         (self.path / "ea9.bin").write_bytes(self.image + b"\0")
@@ -57,11 +62,11 @@ class FirmwareTests(unittest.TestCase):
             Firmware(self.path)
 
     def test_release_version_must_match_camera_response(self):
-        frame = b"\xf0\x2b\x00\x02\x00\x07" + bytes(6) + b"\x24" + bytes(27)
+        frame = b"\xf0\x2b\x00\x02\x00\x07" + bytes(6) + b"\x25" + bytes(27)
         frame += sum(frame[1:]).to_bytes(2, "little") + b"\x55"
-        self.assertEqual(firmware_version(frame, "DeclaredVersion = {2, 4, 0}"), [2, 4, 0])
+        self.assertEqual(firmware_version(frame, "DeclaredVersion = {2, 5, 0}"), [2, 5, 0])
         with self.assertRaises(ValueError):
-            firmware_version(frame, "DeclaredVersion = {2, 3, 0}")
+            firmware_version(frame, "DeclaredVersion = {2, 4, 0}")
 
 
 class Device:

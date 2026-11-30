@@ -18,14 +18,17 @@ signed or notarized release.
 
 1. Open **Community EA9 Firmware Updater.app**. Connect the LM-EA9 by USB with
    the camera and lens removed.
-2. Select the hardware version. Use **Single lens** for a fixed configuration
-   or **Multiple lenses** to assign lenses to camera aperture settings. Choose
-   a focal length preset or enter a value from 8 to 600 mm. The suggested exit
-   pupil updates when the focal length changes.
+2. Select the hardware version. Fill one row for a single lens or use up to
+   eight rows to assign lenses to camera aperture settings. Choose a focal
+   length preset or enter a value from 8 to 600 mm. The suggested exit pupil
+   updates when the focal length changes. You can choose 20 to 80 mm in steps
+   of 2.5 mm.
 3. Click **Write Firmware** and review the settings. Keep USB connected until
    the app reports that all chunks were acknowledged, then unplug the adapter.
-4. In multiple lens mode, select a configured aperture on the camera and take
-   a picture to switch lenses. Return the camera to its widest aperture.
+4. To switch lenses, select a configured aperture on the camera and take a
+   picture. Return the camera to its widest aperture. A picture at **f/6.3**
+   clears the stored motor home and restarts the adapter so it can find its
+   infinity position again.
 
 The connection status shows the bootloader's CHECK reply separately from the
 bundled firmware version. Some adapters return `0.0.0` after a successful
